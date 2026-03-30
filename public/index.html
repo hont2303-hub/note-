@@ -137,6 +137,28 @@
     .toast.show { opacity: 1; }
     .toast.success { background: #41c9b4; }
     .toast.error { background: #e74c3c; }
+
+    /* 統計ダッシュボード */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #eee; text-align: center; }
+    .stat-card .stat-label { font-size: 13px; color: #888; margin-bottom: 6px; }
+    .stat-card .stat-value { font-size: 28px; font-weight: 700; color: #333; }
+    .stat-card .stat-sub { font-size: 12px; color: #bbb; margin-top: 4px; }
+    .chart-container { background: #fff; border-radius: 12px; padding: 24px; border: 1px solid #eee; margin-bottom: 24px; }
+    .chart-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+    .bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+    .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; background: #41c9b4; border-radius: 3px 3px 0 0; min-height: 2px; transition: height 0.4s; }
+    .bar-label { font-size: 9px; color: #bbb; writing-mode: vertical-rl; text-orientation: mixed; }
+    .articles-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .articles-table th { text-align: left; padding: 10px 12px; border-bottom: 2px solid #eee; color: #888; font-size: 12px; }
+    .articles-table td { padding: 10px 12px; border-bottom: 1px solid #f5f5f5; }
+    .articles-table tr:hover td { background: #fafafa; }
+    .import-info { font-size: 13px; color: #aaa; margin-top: 8px; }
+    .no-stats { text-align: center; padding: 40px; background: #fff; border-radius: 12px; border: 1px solid #eee; }
+    .no-stats h3 { margin-bottom: 12px; color: #555; }
+    .no-stats code { background: #f5f5f5; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    .no-stats ol { text-align: left; display: inline-block; margin-top: 12px; line-height: 2; color: #666; }
   </style>
 </head>
 <body>
@@ -178,6 +200,7 @@ function renderNav() {
       <span class="balance">残高: <span>¥${currentUser.balance.toLocaleString()}</span></span>
       <button class="btn btn-outline btn-sm" onclick="showPage('new-article')">記事を書く</button>
       <button class="btn btn-outline btn-sm" onclick="showPage('my-articles')">マイページ</button>
+      <button class="btn btn-outline btn-sm" onclick="showPage('stats')">統計</button>
       <button class="btn btn-sm" style="background:#eee;color:#555" onclick="logout()">ログアウト</button>
     `;
   } else {
@@ -198,6 +221,7 @@ async function showPage(page, param = null) {
   else if (page === 'edit-article') await renderEditArticle(app, param);
   else if (page === 'my-articles') await renderMyArticles(app);
   else if (page === 'purchases') await renderPurchases(app);
+  else if (page === 'stats') await renderStats(app);
   window.scrollTo(0, 0);
 }
 
@@ -527,6 +551,112 @@ async function logout() {
   renderNav();
   showPage('home');
   showToast('ログアウトしました');
+}
+
+// ============ 統計ダッシュボード ============
+async function renderStats(app) {
+  const data = await api('GET', '/api/stats/summary');
+
+  // メトリクスが空の場合
+  const hasData = data.metrics && data.metrics.length > 0;
+
+  const metricLabel = {
+    views: 'ページビュー', likes: 'いいね', followers: 'フォロワー',
+    sales_count: '販売件数', sales_revenue: '売上(円)'
+  };
+
+  app.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+      <h2 style="font-size:20px;font-weight:700">統計ダッシュボード</h2>
+      <span style="font-size:13px;color:#aaa">note.com CSVインポートデータ</span>
+    </div>
+    ${hasData ? renderStatsDashboard(data, metricLabel) : renderStatsEmpty()}
+  `;
+}
+
+function renderStatsDashboard(data, metricLabel) {
+  const getMetric = (key) => data.metrics.find(m => m.metric === key);
+  const views    = getMetric('views');
+  const likes    = getMetric('likes');
+  const followers= getMetric('followers');
+  const salesCnt = getMetric('sales_count');
+  const salesRev = getMetric('sales_revenue');
+
+  // 直近30日のPV推移グラフ用データ
+  const viewDaily = data.daily
+    .filter(d => d.metric === 'views')
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-30);
+  const maxVal = Math.max(...viewDaily.map(d => d.value), 1);
+
+  const bars = viewDaily.map(d => `
+    <div class="bar-wrap" title="${d.date}: ${Number(d.value).toLocaleString()}PV">
+      <div class="bar" style="height:${Math.max(4, (d.value/maxVal)*100)}%"></div>
+      <div class="bar-label">${d.date.slice(5)}</div>
+    </div>
+  `).join('');
+
+  const topArticlesRows = data.topArticles.map((a, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${escHtml(a.article_title.slice(0, 40))}${a.article_url ? ` <a href="${escHtml(a.article_url)}" target="_blank" style="color:#41c9b4;font-size:11px">[開く]</a>` : ''}</td>
+      <td style="text-align:right">${Number(a.total_views).toLocaleString()}</td>
+      <td style="text-align:right">${Number(a.total_likes).toLocaleString()}</td>
+      <td style="text-align:right">${a.total_sales > 0 ? Number(a.total_sales).toLocaleString() + '件' : '-'}</td>
+      <td style="text-align:right">${a.total_revenue > 0 ? '¥' + Number(a.total_revenue).toLocaleString() : '-'}</td>
+    </tr>
+  `).join('');
+
+  const importLog = data.lastImport.map(l =>
+    `<div>${l.filename} (${l.rows_imported}件) — ${formatDate(l.imported_at)}</div>`
+  ).join('');
+
+  return `
+    <div class="stats-grid">
+      ${views     ? `<div class="stat-card"><div class="stat-label">累計PV</div><div class="stat-value">${Number(views.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${views.latest_date}</div></div>` : ''}
+      ${likes     ? `<div class="stat-card"><div class="stat-label">累計いいね</div><div class="stat-value">${Number(likes.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${likes.latest_date}</div></div>` : ''}
+      ${followers ? `<div class="stat-card"><div class="stat-label">フォロワー数</div><div class="stat-value">${Number(followers.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${followers.latest_date}</div></div>` : ''}
+      ${salesCnt  ? `<div class="stat-card"><div class="stat-label">累計販売件数</div><div class="stat-value">${Number(salesCnt.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${salesCnt.latest_date}</div></div>` : ''}
+      ${salesRev  ? `<div class="stat-card"><div class="stat-label">累計売上</div><div class="stat-value">¥${Number(salesRev.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${salesRev.latest_date}</div></div>` : ''}
+    </div>
+
+    ${viewDaily.length > 0 ? `
+    <div class="chart-container">
+      <div class="chart-title">PV推移 (直近${viewDaily.length}日)</div>
+      <div class="bar-chart">${bars}</div>
+    </div>` : ''}
+
+    ${data.topArticles.length > 0 ? `
+    <div class="chart-container">
+      <div class="chart-title">記事別パフォーマンス</div>
+      <table class="articles-table">
+        <thead>
+          <tr><th>#</th><th>記事タイトル</th><th style="text-align:right">PV</th><th style="text-align:right">いいね</th><th style="text-align:right">販売数</th><th style="text-align:right">売上</th></tr>
+        </thead>
+        <tbody>${topArticlesRows}</tbody>
+      </table>
+    </div>` : ''}
+
+    ${importLog ? `
+    <div class="import-info">
+      <strong>インポート履歴:</strong><br>${importLog}
+    </div>` : ''}
+  `;
+}
+
+function renderStatsEmpty() {
+  return `
+    <div class="no-stats">
+      <h3>まだデータがありません</h3>
+      <p style="color:#888;margin-bottom:16px">以下の手順でnote.comの統計データをインポートしてください</p>
+      <ol>
+        <li>note.com にログインし、アナリティクスページを開く</li>
+        <li>CSVをダウンロードし <code>stats-import/</code> フォルダに置く</li>
+        <li>ターミナルで <code>node collect-stats.js</code> を実行</li>
+        <li>このページをリロードするとデータが表示されます</li>
+      </ol>
+    </div>
+  `;
 }
 
 // ============ ユーティリティ ============

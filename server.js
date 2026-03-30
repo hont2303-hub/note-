@@ -230,5 +230,81 @@ app.get('/api/my-articles', requireAuth, (req, res) => {
   res.json(articles);
 });
 
+// ============ 統計ダッシュボード API ============
+
+// テーブルが存在しない場合に備えて作成
+db.exec(`
+  CREATE TABLE IF NOT EXISTS stats_daily (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    metric TEXT NOT NULL,
+    value REAL NOT NULL,
+    source_file TEXT,
+    imported_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(date, metric)
+  );
+  CREATE TABLE IF NOT EXISTS stats_articles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_title TEXT NOT NULL,
+    article_url TEXT,
+    date TEXT NOT NULL,
+    views INTEGER DEFAULT 0,
+    likes INTEGER DEFAULT 0,
+    comments INTEGER DEFAULT 0,
+    sales INTEGER DEFAULT 0,
+    revenue INTEGER DEFAULT 0,
+    source_file TEXT,
+    imported_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(article_title, date)
+  );
+  CREATE TABLE IF NOT EXISTS import_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    filename TEXT NOT NULL,
+    rows_imported INTEGER,
+    imported_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+// 統計サマリー (直近30日 + 全期間合計)
+app.get('/api/stats/summary', (req, res) => {
+  const metrics = db.prepare(`
+    SELECT metric,
+           SUM(value) as total,
+           MAX(value) as max_day,
+           AVG(value) as avg_day,
+           MAX(date)  as latest_date
+    FROM stats_daily
+    GROUP BY metric
+  `).all();
+
+  const daily = db.prepare(`
+    SELECT date, metric, value
+    FROM stats_daily
+    ORDER BY date DESC
+    LIMIT 90
+  `).all();
+
+  const topArticles = db.prepare(`
+    SELECT article_title, article_url,
+           SUM(views) as total_views,
+           SUM(likes) as total_likes,
+           SUM(sales) as total_sales,
+           SUM(revenue) as total_revenue
+    FROM stats_articles
+    GROUP BY article_title
+    ORDER BY total_views DESC
+    LIMIT 20
+  `).all();
+
+  const lastImport = db.prepare(`
+    SELECT filename, rows_imported, imported_at
+    FROM import_log
+    ORDER BY imported_at DESC
+    LIMIT 5
+  `).all();
+
+  res.json({ metrics, daily, topArticles, lastImport });
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Server running on http://localhost:${PORT}`));
