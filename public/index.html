@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>note - 記事販売</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #f7f7f7; color: #333; }
+
+    /* ヘッダー */
+    header {
+      background: #fff;
+      border-bottom: 1px solid #eee;
+      padding: 0 24px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .logo { font-size: 24px; font-weight: 700; color: #333; cursor: pointer; }
+    .nav-actions { display: flex; align-items: center; gap: 12px; }
+    .btn { padding: 8px 18px; border-radius: 20px; cursor: pointer; font-size: 14px; border: none; transition: 0.2s; }
+    .btn-primary { background: #41c9b4; color: #fff; }
+    .btn-primary:hover { background: #36b09c; }
+    .btn-outline { background: transparent; border: 1px solid #41c9b4; color: #41c9b4; }
+    .btn-outline:hover { background: #f0faf8; }
+    .btn-danger { background: #e74c3c; color: #fff; }
+    .btn-danger:hover { background: #c0392b; }
+    .btn-sm { padding: 5px 12px; font-size: 13px; }
+    .balance { font-size: 14px; color: #666; }
+    .balance span { font-weight: 700; color: #41c9b4; }
+
+    /* メインコンテンツ */
+    main { max-width: 860px; margin: 0 auto; padding: 32px 16px; }
+
+    /* タブ */
+    .tabs { display: flex; gap: 0; margin-bottom: 28px; border-bottom: 2px solid #eee; }
+    .tab { padding: 10px 20px; cursor: pointer; font-size: 15px; color: #999; border-bottom: 2px solid transparent; margin-bottom: -2px; transition: 0.2s; }
+    .tab.active { color: #333; border-bottom-color: #41c9b4; font-weight: 600; }
+    .tab:hover { color: #555; }
+
+    /* 記事カード */
+    .article-list { display: flex; flex-direction: column; gap: 16px; }
+    .article-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      cursor: pointer;
+      transition: box-shadow 0.2s;
+      border: 1px solid #eee;
+    }
+    .article-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+    .article-card-meta { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .author { font-size: 13px; color: #888; }
+    .price-badge {
+      font-size: 13px;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-weight: 600;
+    }
+    .price-free { background: #e8f5e9; color: #2e7d32; }
+    .price-paid { background: #fff3e0; color: #e65100; }
+    .article-title { font-size: 19px; font-weight: 700; margin-bottom: 8px; line-height: 1.4; }
+    .article-preview { font-size: 14px; color: #666; line-height: 1.6; }
+    .article-date { font-size: 12px; color: #bbb; margin-top: 12px; }
+    .purchase-count { font-size: 12px; color: #aaa; margin-top: 4px; }
+
+    /* 記事詳細ページ */
+    .article-detail { background: #fff; border-radius: 12px; padding: 36px; border: 1px solid #eee; }
+    .detail-title { font-size: 26px; font-weight: 700; margin-bottom: 12px; line-height: 1.4; }
+    .detail-meta { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; color: #888; font-size: 14px; }
+    .detail-body { font-size: 16px; line-height: 1.8; color: #333; white-space: pre-wrap; }
+    .paywall {
+      text-align: center;
+      padding: 40px;
+      border: 2px dashed #eee;
+      border-radius: 12px;
+      margin-top: 24px;
+    }
+    .paywall h3 { font-size: 20px; margin-bottom: 8px; }
+    .paywall p { color: #888; margin-bottom: 20px; font-size: 15px; }
+    .paywall .price-big { font-size: 28px; font-weight: 700; color: #e65100; margin-bottom: 20px; }
+    .back-btn { display: inline-flex; align-items: center; gap: 6px; color: #888; cursor: pointer; font-size: 14px; margin-bottom: 20px; }
+    .back-btn:hover { color: #333; }
+
+    /* フォーム */
+    .form-container { background: #fff; border-radius: 12px; padding: 36px; border: 1px solid #eee; }
+    .form-title { font-size: 22px; font-weight: 700; margin-bottom: 24px; }
+    .form-group { margin-bottom: 20px; }
+    .form-group label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; color: #555; }
+    .form-group input, .form-group textarea, .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 15px;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+    .form-group input:focus, .form-group textarea:focus {
+      outline: none;
+      border-color: #41c9b4;
+    }
+    .form-group textarea { resize: vertical; min-height: 160px; }
+    .form-hint { font-size: 12px; color: #aaa; margin-top: 4px; }
+    .error-msg { color: #e74c3c; font-size: 13px; margin-top: 8px; }
+
+    /* モーダル */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+      display: none; align-items: center; justify-content: center; z-index: 200;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal { background: #fff; border-radius: 16px; padding: 36px; width: 100%; max-width: 420px; }
+    .modal h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+    .modal .subtitle { font-size: 14px; color: #888; margin-bottom: 24px; }
+    .modal-switch { font-size: 14px; color: #888; margin-top: 16px; text-align: center; }
+    .modal-switch a { color: #41c9b4; cursor: pointer; text-decoration: none; }
+
+    /* 空状態 */
+    .empty { text-align: center; padding: 60px 20px; color: #aaa; }
+    .empty h3 { font-size: 18px; margin-bottom: 8px; }
+
+    /* アラート */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      background: #333; color: #fff;
+      padding: 12px 20px; border-radius: 10px;
+      font-size: 14px; z-index: 999;
+      opacity: 0; transition: opacity 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+    .toast.success { background: #41c9b4; }
+    .toast.error { background: #e74c3c; }
+
+    /* 統計ダッシュボード */
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 28px; }
+    .stat-card { background: #fff; border-radius: 12px; padding: 20px; border: 1px solid #eee; text-align: center; }
+    .stat-card .stat-label { font-size: 13px; color: #888; margin-bottom: 6px; }
+    .stat-card .stat-value { font-size: 28px; font-weight: 700; color: #333; }
+    .stat-card .stat-sub { font-size: 12px; color: #bbb; margin-top: 4px; }
+    .chart-container { background: #fff; border-radius: 12px; padding: 24px; border: 1px solid #eee; margin-bottom: 24px; }
+    .chart-title { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+    .bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+    .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; background: #41c9b4; border-radius: 3px 3px 0 0; min-height: 2px; transition: height 0.4s; }
+    .bar-label { font-size: 9px; color: #bbb; writing-mode: vertical-rl; text-orientation: mixed; }
+    .articles-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .articles-table th { text-align: left; padding: 10px 12px; border-bottom: 2px solid #eee; color: #888; font-size: 12px; }
+    .articles-table td { padding: 10px 12px; border-bottom: 1px solid #f5f5f5; }
+    .articles-table tr:hover td { background: #fafafa; }
+    .import-info { font-size: 13px; color: #aaa; margin-top: 8px; }
+    .no-stats { text-align: center; padding: 40px; background: #fff; border-radius: 12px; border: 1px solid #eee; }
+    .no-stats h3 { margin-bottom: 12px; color: #555; }
+    .no-stats code { background: #f5f5f5; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    .no-stats ol { text-align: left; display: inline-block; margin-top: 12px; line-height: 2; color: #666; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo" onclick="showPage('home')">note</div>
+  <div class="nav-actions" id="nav-actions"></div>
+</header>
+
+<main id="app"></main>
+
+<div class="modal-overlay" id="auth-modal">
+  <div class="modal">
+    <div id="auth-form-content"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let currentUser = null;
+let currentPage = 'home';
+
+// ============ 初期化 ============
+async function init() {
+  const me = await api('GET', '/api/me');
+  if (me.loggedIn) {
+    currentUser = me;
+  }
+  renderNav();
+  showPage('home');
+}
+
+// ============ ナビゲーション ============
+function renderNav() {
+  const nav = document.getElementById('nav-actions');
+  if (currentUser) {
+    nav.innerHTML = `
+      <span class="balance">残高: <span>¥${currentUser.balance.toLocaleString()}</span></span>
+      <button class="btn btn-outline btn-sm" onclick="showPage('new-article')">記事を書く</button>
+      <button class="btn btn-outline btn-sm" onclick="showPage('my-articles')">マイページ</button>
+      <button class="btn btn-outline btn-sm" onclick="showPage('stats')">統計</button>
+      <button class="btn btn-sm" style="background:#eee;color:#555" onclick="logout()">ログアウト</button>
+    `;
+  } else {
+    nav.innerHTML = `
+      <button class="btn btn-outline btn-sm" onclick="showAuthModal('login')">ログイン</button>
+      <button class="btn btn-primary btn-sm" onclick="showAuthModal('register')">登録</button>
+    `;
+  }
+}
+
+// ============ ページルーティング ============
+async function showPage(page, param = null) {
+  currentPage = page;
+  const app = document.getElementById('app');
+  if (page === 'home') await renderHome(app);
+  else if (page === 'article') await renderArticle(app, param);
+  else if (page === 'new-article') renderNewArticle(app);
+  else if (page === 'edit-article') await renderEditArticle(app, param);
+  else if (page === 'my-articles') await renderMyArticles(app);
+  else if (page === 'purchases') await renderPurchases(app);
+  else if (page === 'stats') await renderStats(app);
+  window.scrollTo(0, 0);
+}
+
+// ============ ホーム ============
+async function renderHome(app) {
+  const articles = await api('GET', '/api/articles');
+  app.innerHTML = `
+    <div class="tabs">
+      <div class="tab active">すべての記事</div>
+    </div>
+    <div class="article-list" id="article-list"></div>
+  `;
+  const list = document.getElementById('article-list');
+  if (!articles.length) {
+    list.innerHTML = `<div class="empty"><h3>まだ記事がありません</h3><p>最初の記事を投稿しましょう</p></div>`;
+    return;
+  }
+  list.innerHTML = articles.map(a => `
+    <div class="article-card" onclick="showPage('article', '${a.id}')">
+      <div class="article-card-meta">
+        <span class="author">${escHtml(a.author_name)}</span>
+        <span class="price-badge ${a.price === 0 ? 'price-free' : 'price-paid'}">
+          ${a.price === 0 ? '無料' : '¥' + a.price.toLocaleString()}
+        </span>
+      </div>
+      <div class="article-title">${escHtml(a.title)}</div>
+      <div class="article-preview">${escHtml(a.preview)}</div>
+      <div class="article-date">${formatDate(a.created_at)}</div>
+    </div>
+  `).join('');
+}
+
+// ============ 記事詳細 ============
+async function renderArticle(app, id) {
+  const a = await api('GET', `/api/articles/${id}`);
+  if (a.error) { showToast(a.error, 'error'); showPage('home'); return; }
+
+  let content = '';
+  if (a.canRead) {
+    content = `<div class="detail-body">${escHtml(a.body)}</div>`;
+  } else {
+    content = `
+      <div class="detail-body">${escHtml(a.preview)}...</div>
+      <div class="paywall">
+        <h3>この記事の続きを読む</h3>
+        <p>この先は有料コンテンツです</p>
+        <div class="price-big">¥${a.price.toLocaleString()}</div>
+        ${currentUser
+          ? `<button class="btn btn-primary" onclick="purchaseArticle('${a.id}', ${a.price})">購入して読む</button>`
+          : `<button class="btn btn-primary" onclick="showAuthModal('login')">ログインして購入</button>`
+        }
+      </div>`;
+  }
+
+  app.innerHTML = `
+    <div class="back-btn" onclick="showPage('home')">&#8592; 記事一覧に戻る</div>
+    <div class="article-detail">
+      <div class="detail-meta">
+        <span>${escHtml(a.author_name)}</span>
+        <span>${formatDate(a.created_at)}</span>
+        <span class="price-badge ${a.price === 0 ? 'price-free' : 'price-paid'}">
+          ${a.price === 0 ? '無料' : '¥' + a.price.toLocaleString()}
+        </span>
+        ${a.hasPurchased ? '<span style="color:#41c9b4;font-weight:600">購入済み</span>' : ''}
+      </div>
+      <div class="detail-title">${escHtml(a.title)}</div>
+      ${content}
+      ${a.isAuthor ? `
+        <div style="margin-top:24px;display:flex;gap:12px">
+          <button class="btn btn-outline btn-sm" onclick="showPage('edit-article','${a.id}')">編集</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteArticle('${a.id}')">削除</button>
+        </div>` : ''}
+    </div>
+  `;
+}
+
+// ============ 記事投稿 ============
+function renderNewArticle(app) {
+  if (!currentUser) { showAuthModal('login'); return; }
+  app.innerHTML = `
+    <div class="back-btn" onclick="showPage('home')">&#8592; 戻る</div>
+    <div class="form-container">
+      <div class="form-title">記事を投稿する</div>
+      <div class="form-group">
+        <label>タイトル</label>
+        <input type="text" id="f-title" placeholder="記事のタイトルを入力">
+      </div>
+      <div class="form-group">
+        <label>プレビュー文（無料で公開される導入文）</label>
+        <textarea id="f-preview" rows="3" placeholder="記事の紹介文を入力してください"></textarea>
+      </div>
+      <div class="form-group">
+        <label>本文</label>
+        <textarea id="f-body" rows="12" placeholder="記事の本文を入力してください"></textarea>
+      </div>
+      <div class="form-group">
+        <label>販売価格 (円)</label>
+        <input type="number" id="f-price" placeholder="0" min="0" value="0">
+        <div class="form-hint">0円に設定すると無料公開になります</div>
+      </div>
+      <div id="f-error" class="error-msg"></div>
+      <button class="btn btn-primary" onclick="submitArticle()">投稿する</button>
+    </div>
+  `;
+}
+
+async function submitArticle() {
+  const title = document.getElementById('f-title').value.trim();
+  const preview = document.getElementById('f-preview').value.trim();
+  const body = document.getElementById('f-body').value.trim();
+  const price = document.getElementById('f-price').value;
+  const err = document.getElementById('f-error');
+  if (!title || !preview || !body) { err.textContent = 'すべての項目を入力してください'; return; }
+  const res = await api('POST', '/api/articles', { title, preview, body, price });
+  if (res.error) { err.textContent = res.error; return; }
+  showToast('記事を投稿しました', 'success');
+  showPage('article', res.id);
+}
+
+// ============ 記事編集 ============
+async function renderEditArticle(app, id) {
+  const a = await api('GET', `/api/articles/${id}`);
+  app.innerHTML = `
+    <div class="back-btn" onclick="showPage('article','${id}')">&#8592; 戻る</div>
+    <div class="form-container">
+      <div class="form-title">記事を編集する</div>
+      <div class="form-group">
+        <label>タイトル</label>
+        <input type="text" id="f-title" value="${escHtml(a.title)}">
+      </div>
+      <div class="form-group">
+        <label>プレビュー文</label>
+        <textarea id="f-preview" rows="3">${escHtml(a.preview)}</textarea>
+      </div>
+      <div class="form-group">
+        <label>本文</label>
+        <textarea id="f-body" rows="12">${escHtml(a.body)}</textarea>
+      </div>
+      <div class="form-group">
+        <label>販売価格 (円)</label>
+        <input type="number" id="f-price" value="${a.price}" min="0">
+      </div>
+      <div id="f-error" class="error-msg"></div>
+      <button class="btn btn-primary" onclick="updateArticle('${id}')">更新する</button>
+    </div>
+  `;
+}
+
+async function updateArticle(id) {
+  const title = document.getElementById('f-title').value.trim();
+  const preview = document.getElementById('f-preview').value.trim();
+  const body = document.getElementById('f-body').value.trim();
+  const price = document.getElementById('f-price').value;
+  const res = await api('PUT', `/api/articles/${id}`, { title, preview, body, price });
+  if (res.error) { document.getElementById('f-error').textContent = res.error; return; }
+  showToast('記事を更新しました', 'success');
+  showPage('article', id);
+}
+
+// ============ マイページ ============
+async function renderMyArticles(app) {
+  if (!currentUser) { showAuthModal('login'); return; }
+  const articles = await api('GET', '/api/my-articles');
+  app.innerHTML = `
+    <div class="tabs">
+      <div class="tab active" onclick="renderMyArticles(document.getElementById('app'))">投稿した記事</div>
+      <div class="tab" onclick="showPage('purchases')">購入した記事</div>
+    </div>
+    <div class="article-list"></div>
+  `;
+  const list = app.querySelector('.article-list');
+  if (!articles.length) {
+    list.innerHTML = `<div class="empty"><h3>まだ記事がありません</h3>
+      <button class="btn btn-primary" onclick="showPage('new-article')" style="margin-top:16px">最初の記事を書く</button>
+      </div>`;
+    return;
+  }
+  list.innerHTML = articles.map(a => `
+    <div class="article-card" onclick="showPage('article', '${a.id}')">
+      <div class="article-card-meta">
+        <span class="price-badge ${a.price === 0 ? 'price-free' : 'price-paid'}">
+          ${a.price === 0 ? '無料' : '¥' + a.price.toLocaleString()}
+        </span>
+      </div>
+      <div class="article-title">${escHtml(a.title)}</div>
+      <div class="article-preview">${escHtml(a.preview)}</div>
+      <div class="purchase-count">購入数: ${a.purchase_count}件</div>
+      <div class="article-date">${formatDate(a.created_at)}</div>
+    </div>
+  `).join('');
+}
+
+// ============ 購入済み記事 ============
+async function renderPurchases(app) {
+  if (!currentUser) { showAuthModal('login'); return; }
+  const articles = await api('GET', '/api/purchases');
+  app.innerHTML = `
+    <div class="tabs">
+      <div class="tab" onclick="showPage('my-articles')">投稿した記事</div>
+      <div class="tab active">購入した記事</div>
+    </div>
+    <div class="article-list"></div>
+  `;
+  const list = app.querySelector('.article-list');
+  if (!articles.length) {
+    list.innerHTML = `<div class="empty"><h3>購入した記事はありません</h3></div>`;
+    return;
+  }
+  list.innerHTML = articles.map(a => `
+    <div class="article-card" onclick="showPage('article', '${a.id}')">
+      <div class="article-card-meta">
+        <span class="author">${escHtml(a.author_name)}</span>
+        <span class="price-badge price-paid">¥${a.price.toLocaleString()} 購入済み</span>
+      </div>
+      <div class="article-title">${escHtml(a.title)}</div>
+      <div class="article-preview">${escHtml(a.preview)}</div>
+      <div class="article-date">購入日: ${formatDate(a.purchased_at)}</div>
+    </div>
+  `).join('');
+}
+
+// ============ 購入処理 ============
+async function purchaseArticle(id, price) {
+  if (!currentUser) { showAuthModal('login'); return; }
+  if (!confirm(`この記事を ¥${price.toLocaleString()} で購入しますか?\n現在の残高: ¥${currentUser.balance.toLocaleString()}`)) return;
+  const res = await api('POST', `/api/articles/${id}/purchase`);
+  if (res.error) { showToast(res.error, 'error'); return; }
+  currentUser.balance = res.newBalance;
+  renderNav();
+  showToast('購入しました！', 'success');
+  showPage('article', id);
+}
+
+// ============ 記事削除 ============
+async function deleteArticle(id) {
+  if (!confirm('この記事を削除しますか？')) return;
+  const res = await api('DELETE', `/api/articles/${id}`);
+  if (res.error) { showToast(res.error, 'error'); return; }
+  showToast('記事を削除しました');
+  showPage('home');
+}
+
+// ============ 認証モーダル ============
+function showAuthModal(mode) {
+  document.getElementById('auth-modal').classList.add('show');
+  renderAuthForm(mode);
+}
+
+function closeAuthModal() {
+  document.getElementById('auth-modal').classList.remove('show');
+}
+
+document.getElementById('auth-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeAuthModal();
+});
+
+function renderAuthForm(mode) {
+  const c = document.getElementById('auth-form-content');
+  if (mode === 'login') {
+    c.innerHTML = `
+      <h2>ログイン</h2>
+      <p class="subtitle">アカウントにログインする</p>
+      <div class="form-group">
+        <label>メールアドレス</label>
+        <input type="email" id="m-email" placeholder="example@example.com">
+      </div>
+      <div class="form-group">
+        <label>パスワード</label>
+        <input type="password" id="m-password" placeholder="パスワード">
+      </div>
+      <div id="m-error" class="error-msg"></div>
+      <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="doLogin()">ログイン</button>
+      <div class="modal-switch">アカウントをお持ちでない方は <a onclick="renderAuthForm('register')">新規登録</a></div>
+    `;
+  } else {
+    c.innerHTML = `
+      <h2>新規登録</h2>
+      <p class="subtitle">アカウントを作成する（初回ボーナス ¥1,000）</p>
+      <div class="form-group">
+        <label>ユーザー名</label>
+        <input type="text" id="m-username" placeholder="ユーザー名">
+      </div>
+      <div class="form-group">
+        <label>メールアドレス</label>
+        <input type="email" id="m-email" placeholder="example@example.com">
+      </div>
+      <div class="form-group">
+        <label>パスワード</label>
+        <input type="password" id="m-password" placeholder="パスワード (6文字以上)">
+      </div>
+      <div id="m-error" class="error-msg"></div>
+      <button class="btn btn-primary" style="width:100%;margin-top:8px" onclick="doRegister()">登録する</button>
+      <div class="modal-switch">アカウントをお持ちの方は <a onclick="renderAuthForm('login')">ログイン</a></div>
+    `;
+  }
+}
+
+async function doLogin() {
+  const email = document.getElementById('m-email').value;
+  const password = document.getElementById('m-password').value;
+  const res = await api('POST', '/api/login', { email, password });
+  if (res.error) { document.getElementById('m-error').textContent = res.error; return; }
+  currentUser = { username: res.username, balance: res.balance };
+  closeAuthModal();
+  renderNav();
+  showToast(`${res.username}さん、ようこそ！`, 'success');
+  showPage(currentPage);
+}
+
+async function doRegister() {
+  const username = document.getElementById('m-username').value;
+  const email = document.getElementById('m-email').value;
+  const password = document.getElementById('m-password').value;
+  if (password.length < 6) { document.getElementById('m-error').textContent = 'パスワードは6文字以上にしてください'; return; }
+  const res = await api('POST', '/api/register', { username, email, password });
+  if (res.error) { document.getElementById('m-error').textContent = res.error; return; }
+  currentUser = { username: res.username, balance: res.balance };
+  closeAuthModal();
+  renderNav();
+  showToast(`${res.username}さん、登録完了！¥1,000のボーナスを付与しました`, 'success');
+  showPage(currentPage);
+}
+
+async function logout() {
+  await api('POST', '/api/logout');
+  currentUser = null;
+  renderNav();
+  showPage('home');
+  showToast('ログアウトしました');
+}
+
+// ============ 統計ダッシュボード ============
+async function renderStats(app) {
+  const data = await api('GET', '/api/stats/summary');
+
+  // メトリクスが空の場合
+  const hasData = data.metrics && data.metrics.length > 0;
+
+  const metricLabel = {
+    views: 'ページビュー', likes: 'いいね', followers: 'フォロワー',
+    sales_count: '販売件数', sales_revenue: '売上(円)'
+  };
+
+  app.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:24px">
+      <h2 style="font-size:20px;font-weight:700">統計ダッシュボード</h2>
+      <span style="font-size:13px;color:#aaa">note.com CSVインポートデータ</span>
+    </div>
+    ${hasData ? renderStatsDashboard(data, metricLabel) : renderStatsEmpty()}
+  `;
+}
+
+function renderStatsDashboard(data, metricLabel) {
+  const getMetric = (key) => data.metrics.find(m => m.metric === key);
+  const views    = getMetric('views');
+  const likes    = getMetric('likes');
+  const followers= getMetric('followers');
+  const salesCnt = getMetric('sales_count');
+  const salesRev = getMetric('sales_revenue');
+
+  // 直近30日のPV推移グラフ用データ
+  const viewDaily = data.daily
+    .filter(d => d.metric === 'views')
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-30);
+  const maxVal = Math.max(...viewDaily.map(d => d.value), 1);
+
+  const bars = viewDaily.map(d => `
+    <div class="bar-wrap" title="${d.date}: ${Number(d.value).toLocaleString()}PV">
+      <div class="bar" style="height:${Math.max(4, (d.value/maxVal)*100)}%"></div>
+      <div class="bar-label">${d.date.slice(5)}</div>
+    </div>
+  `).join('');
+
+  const topArticlesRows = data.topArticles.map((a, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${escHtml(a.article_title.slice(0, 40))}${a.article_url ? ` <a href="${escHtml(a.article_url)}" target="_blank" style="color:#41c9b4;font-size:11px">[開く]</a>` : ''}</td>
+      <td style="text-align:right">${Number(a.total_views).toLocaleString()}</td>
+      <td style="text-align:right">${Number(a.total_likes).toLocaleString()}</td>
+      <td style="text-align:right">${a.total_sales > 0 ? Number(a.total_sales).toLocaleString() + '件' : '-'}</td>
+      <td style="text-align:right">${a.total_revenue > 0 ? '¥' + Number(a.total_revenue).toLocaleString() : '-'}</td>
+    </tr>
+  `).join('');
+
+  const importLog = data.lastImport.map(l =>
+    `<div>${l.filename} (${l.rows_imported}件) — ${formatDate(l.imported_at)}</div>`
+  ).join('');
+
+  return `
+    <div class="stats-grid">
+      ${views     ? `<div class="stat-card"><div class="stat-label">累計PV</div><div class="stat-value">${Number(views.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${views.latest_date}</div></div>` : ''}
+      ${likes     ? `<div class="stat-card"><div class="stat-label">累計いいね</div><div class="stat-value">${Number(likes.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${likes.latest_date}</div></div>` : ''}
+      ${followers ? `<div class="stat-card"><div class="stat-label">フォロワー数</div><div class="stat-value">${Number(followers.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${followers.latest_date}</div></div>` : ''}
+      ${salesCnt  ? `<div class="stat-card"><div class="stat-label">累計販売件数</div><div class="stat-value">${Number(salesCnt.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${salesCnt.latest_date}</div></div>` : ''}
+      ${salesRev  ? `<div class="stat-card"><div class="stat-label">累計売上</div><div class="stat-value">¥${Number(salesRev.total).toLocaleString()}</div><div class="stat-sub">最終更新: ${salesRev.latest_date}</div></div>` : ''}
+    </div>
+
+    ${viewDaily.length > 0 ? `
+    <div class="chart-container">
+      <div class="chart-title">PV推移 (直近${viewDaily.length}日)</div>
+      <div class="bar-chart">${bars}</div>
+    </div>` : ''}
+
+    ${data.topArticles.length > 0 ? `
+    <div class="chart-container">
+      <div class="chart-title">記事別パフォーマンス</div>
+      <table class="articles-table">
+        <thead>
+          <tr><th>#</th><th>記事タイトル</th><th style="text-align:right">PV</th><th style="text-align:right">いいね</th><th style="text-align:right">販売数</th><th style="text-align:right">売上</th></tr>
+        </thead>
+        <tbody>${topArticlesRows}</tbody>
+      </table>
+    </div>` : ''}
+
+    ${importLog ? `
+    <div class="import-info">
+      <strong>インポート履歴:</strong><br>${importLog}
+    </div>` : ''}
+  `;
+}
+
+function renderStatsEmpty() {
+  return `
+    <div class="no-stats">
+      <h3>まだデータがありません</h3>
+      <p style="color:#888;margin-bottom:16px">以下の手順でnote.comの統計データをインポートしてください</p>
+      <ol>
+        <li>note.com にログインし、アナリティクスページを開く</li>
+        <li>CSVをダウンロードし <code>stats-import/</code> フォルダに置く</li>
+        <li>ターミナルで <code>node collect-stats.js</code> を実行</li>
+        <li>このページをリロードするとデータが表示されます</li>
+      </ol>
+    </div>
+  `;
+}
+
+// ============ ユーティリティ ============
+async function api(method, url, body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  return res.json();
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric' });
+}
+
+let toastTimer;
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+init();
+</script>
+</body>
+</html>
